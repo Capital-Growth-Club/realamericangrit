@@ -35,6 +35,7 @@ export async function POST(request: Request) {
     company?: string;
     trade?: string;
     qualifiedOwner?: string;
+    revenueBand?: string;
     utm_source?: string;
     utm_medium?: string;
     utm_campaign?: string;
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
   const email = body.email?.trim() ?? "";
   const company = body.company?.trim() ?? "";
   const trade = body.trade?.trim() ?? "";
+  const revenueBand = body.revenueBand?.trim() ?? "";
   if (firstName || lastName || email || company) {
     fetch(GHL_DEMO_LEAD_WEBHOOK, {
       method: "POST",
@@ -110,6 +112,7 @@ export async function POST(request: Request) {
         company_name: company,
         trade,
         qualified_owner: body.qualifiedOwner ?? "",
+        ...(revenueBand ? { revenue_band: revenueBand } : {}),
         utm_source: body.utm_source ?? "",
         utm_medium: body.utm_medium ?? "",
         utm_campaign: body.utm_campaign ?? "",

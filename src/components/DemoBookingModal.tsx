@@ -20,6 +20,15 @@ type YesNo = "" | "yes" | "no";
 /** The ordered input steps, used for the progress bar. */
 const INPUT_STEPS: Step[] = ["qualify", "trade", "business", "contact"];
 
+const REVENUE_BAND_OPTIONS = [
+  "Under $500K",
+  "$500K-$1M",
+  "$1M-$2M",
+  "$2M-$5M",
+  "$5M-$10M",
+  "$10M+",
+];
+
 type Form = {
   qualifiedOwner: YesNo;
   trade: string;
@@ -28,6 +37,7 @@ type Form = {
   lastName: string;
   email: string;
   phone: string;
+  revenueBand: string;
 };
 
 type Utm = {
@@ -48,6 +58,7 @@ const EMPTY: Form = {
   lastName: "",
   email: "",
   phone: "",
+  revenueBand: "",
 };
 
 const EMPTY_UTM: Utm = {
@@ -69,11 +80,15 @@ declare global {
 export default function DemoBookingModal({
   open,
   onClose,
+  contactOnly = false,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Skip the qualifying questions: contact info + revenue, then the calendar. */
+  contactOnly?: boolean;
 }) {
-  const [step, setStep] = useState<Step>("qualify");
+  const firstStep: Step = contactOnly ? "contact" : "qualify";
+  const [step, setStep] = useState<Step>(firstStep);
   const [form, setForm] = useState<Form>(EMPTY);
   const [utm, setUtm] = useState<Utm>(EMPTY_UTM);
   const [verifiedPhone, setVerifiedPhone] = useState("");
@@ -133,7 +148,7 @@ export default function DemoBookingModal({
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
-      setStep("qualify");
+      setStep(firstStep);
       setForm({ ...EMPTY, ...prefillRef.current });
       setVerifiedPhone("");
       setCode("");
@@ -143,7 +158,7 @@ export default function DemoBookingModal({
     return () => {
       document.body.style.overflow = "";
     };
-  }, [open]);
+  }, [open, firstStep]);
 
   // Escape to close
   useEffect(() => {
@@ -165,7 +180,8 @@ export default function DemoBookingModal({
   if (!open) return null;
 
   const update =
-    (key: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    (key: keyof Form) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       setForm((f) => ({ ...f, [key]: e.target.value }));
 
   // Step 1 — qualify. "No" is outside our ICP: bounce to /not-qualified.
@@ -197,6 +213,7 @@ export default function DemoBookingModal({
           company: form.company,
           trade: form.trade,
           qualifiedOwner: form.qualifiedOwner,
+          revenueBand: form.revenueBand,
           ...utm,
         }),
       });
@@ -289,9 +306,11 @@ export default function DemoBookingModal({
     form.firstName.trim() &&
     form.lastName.trim() &&
     form.email.trim() &&
-    form.phone.trim();
+    form.phone.trim() &&
+    (!contactOnly || form.revenueBand);
 
-  const inputIndex = INPUT_STEPS.indexOf(step);
+  // No progress bar when the contact form is the only input step.
+  const inputIndex = contactOnly ? -1 : INPUT_STEPS.indexOf(step);
   const progressPct =
     inputIndex >= 0 ? ((inputIndex + 1) / INPUT_STEPS.length) * 100 : 0;
 
@@ -431,8 +450,12 @@ export default function DemoBookingModal({
         {/* ─── Step 4: contact ─── */}
         {step === "contact" && (
           <form onSubmit={submitContact} className="p-6 sm:p-8">
-            <BackButton onClick={() => setStep("business")} />
-            <p className={kicker}>Almost There</p>
+            {!contactOnly && (
+              <BackButton onClick={() => setStep("business")} />
+            )}
+            <p className={kicker}>
+              {contactOnly ? "Book Your Call" : "Almost There"}
+            </p>
             <h2 className={heading}>Fill in your information and book your call on the next page.</h2>
             <p className="text-sm text-gray-400 mb-6">
               We&rsquo;ll text you a code to verify your number, then put you
@@ -478,6 +501,32 @@ export default function DemoBookingModal({
                 autoComplete="tel"
                 placeholder="(555) 123-4567"
               />
+              {contactOnly && (
+                <label className="block">
+                  <span
+                    className={`block text-xs font-bold uppercase tracking-[0.2em] text-gray-400 mb-1 ${hFont}`}
+                  >
+                    What&rsquo;s your business revenue?
+                    <span className="text-[#BF0A30] ml-1">*</span>
+                  </span>
+                  <select
+                    value={form.revenueBand}
+                    onChange={update("revenueBand")}
+                    disabled={busy}
+                    required
+                    className="w-full h-11 px-3 rounded-lg bg-[#06192F] border border-white/15 text-white text-base focus:outline-none focus:border-[#BF0A30] focus:ring-1 focus:ring-[#BF0A30] disabled:opacity-50"
+                  >
+                    <option value="" disabled>
+                      Select annual revenue
+                    </option>
+                    {REVENUE_BAND_OPTIONS.map((band) => (
+                      <option key={band} value={band}>
+                        {band}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
 
             {error && (
