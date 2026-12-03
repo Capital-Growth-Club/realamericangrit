@@ -56,8 +56,14 @@ export default function AcquisitionReplay() {
           <h1
             className={`${hFont} mx-auto max-w-2xl text-4xl font-black leading-[0.98] tracking-[0.04em] sm:text-5xl md:text-6xl`}
           >
-            The $0 Acquisition Live Training
+            How To Buy The Competitor Down The Street For Close To{" "}
+            <span className="text-[#BF0A30]">$0</span>
           </h1>
+          <p className="mx-auto mt-4 max-w-xl text-lg text-white/70">
+            Stop renting customers with ads and skip years of slow growth
+            &mdash; the playbook behind 40+ acquisitions and a $150M-a-year
+            home service company.
+          </p>
 
           {expired ? (
             <>
