@@ -49,18 +49,6 @@ const EMPTY_UTM: Utm = {
 
 const THANKS_URL = "/acquisitionwebinar/thanks";
 
-// Text-message code (OTP) on/off. Temporarily OFF: registrations go straight
-// to GHL without a code. Set back to true to require the code again.
-const REQUIRE_PHONE_VERIFICATION = false;
-
-/** US number → +1XXXXXXXXXX, or null if it isn't 10 digits (11 with a leading 1). */
-function toE164(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length === 10) return `+1${digits}`;
-  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
-  return null;
-}
-
 const ROLE_OPTIONS = ["Owner", "Partner", "GM", "Other"];
 const REVENUE_BAND_OPTIONS = [
   "Under $500K",
@@ -129,42 +117,11 @@ export default function WebinarRegisterFormAcquisition() {
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  // OTP off: register straight away and go to the thank-you page.
-  async function registerWithoutCode() {
-    const phone = toE164(form.phone);
-    if (!phone) {
-      setError("Please enter a valid 10-digit US phone number.");
-      setBusy(false);
-      return;
-    }
-    await fetch("/api/register-acquisition-webinar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        phone,
-        phoneVerified: false,
-        firstName: form.firstName,
-        lastName: form.lastName,
-        email: form.email,
-        trade: form.trade,
-        role: form.role,
-        revenueBand: form.revenueBand,
-        ...utm,
-      }),
-    }).catch(() => {});
-    window.location.assign(THANKS_URL);
-  }
-
-  // Submit contact info → send the SMS verification code (or, with OTP off,
-  // register directly).
+  // Submit contact info → send the SMS verification code.
   async function submitForm(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setBusy(true);
-    if (!REQUIRE_PHONE_VERIFICATION) {
-      await registerWithoutCode();
-      return;
-    }
     try {
       const res = await fetch("/api/send-webinar-verification", {
         method: "POST",
@@ -353,17 +310,11 @@ export default function WebinarRegisterFormAcquisition() {
               disabled={busy}
               className={`${hFont} mt-1 flex h-[58px] w-full items-center justify-center rounded-full bg-[#BF0A30] text-2xl tracking-[0.04em] text-white transition-colors hover:bg-[#D91C40] active:bg-[#A00928] disabled:opacity-60`}
             >
-              {busy
-                ? REQUIRE_PHONE_VERIFICATION
-                  ? "Sending Code…"
-                  : "Registering…"
-                : "Register For The Webinar"}
+              {busy ? "Sending Code…" : "Register For The Webinar"}
             </button>
             <p className="flex items-center justify-center gap-1.5 pt-1 text-center text-xs text-white/45">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-              {REQUIRE_PHONE_VERIFICATION
-                ? "We'll text a quick code to confirm your number. No spam."
-                : "Your info stays private. No spam."}
+              We&apos;ll text a quick code to confirm your number. No spam.
             </p>
           </form>
         </>

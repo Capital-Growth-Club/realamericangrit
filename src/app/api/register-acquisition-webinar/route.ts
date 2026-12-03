@@ -16,8 +16,6 @@ const QUALIFIED_REVENUE_BANDS = new Set(["$2M-$5M", "$5M-$10M", "$10M+"]);
 export async function POST(request: Request) {
   const body = (await request.json()) as {
     phone?: string;
-    /** false when registered with the text-code step turned off. */
-    phoneVerified?: boolean;
     firstName?: string;
     lastName?: string;
     email?: string;
@@ -64,7 +62,7 @@ export async function POST(request: Request) {
         role,
         revenue_band: revenueBand,
         qualified,
-        phone_verified: body.phoneVerified !== false,
+        phone_verified: true,
         tags,
         source: "Real American Grit - Acquisition Webinar",
         event_type: "webinar_registered",
