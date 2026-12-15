@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { provisionLightspeedVT } from "@/lib/lsvt";
+import {
+  deactivateLightspeedVTLocation,
+  provisionLightspeedVT,
+  type LsvtDeactivateResult,
+} from "@/lib/lsvt";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +95,9 @@ type GhlPayload = {
   guest?: string;
   seats?: number;
   reason?: string;
+  lsvt_access_removed?: "yes" | "no";
+  lsvt_location_name?: string;
+  lsvt_note?: string;
 };
 
 async function forwardToGhl(url: string, payload: GhlPayload) {
@@ -263,7 +270,7 @@ export async function POST(request: Request) {
           //     must manually add content role 41313 to the user in the LSVT
           //     admin (logged below for visibility).
           if (isFirstPayment && !isConversion) {
-            await provisionLightspeedVT({
+            const lsvt = await provisionLightspeedVT({
               email: customer.email ?? "",
               first_name,
               last_name,
@@ -271,6 +278,20 @@ export async function POST(request: Request) {
               company_name: customer.metadata?.company ?? "",
               product_tier: tier,
             });
+            // Remember which LSVT location is theirs, so when the
+            // subscription ends we switch off exactly that location.
+            if (lsvt && customerId) {
+              try {
+                await stripe.customers.update(customerId, {
+                  metadata: {
+                    lsvt_location_id: String(lsvt.locationId),
+                    lsvt_user_id: String(lsvt.userId),
+                  },
+                });
+              } catch (err) {
+                console.error("[stripe] failed to save LSVT ids on customer:", err);
+              }
+            }
           } else if (isFirstPayment && isConversion) {
             console.log(
               `[stripe] trial conversion: ${customer.email} → ${tier}. Skipping LSVT provisioning (account exists).`,
@@ -451,6 +472,46 @@ export async function POST(request: Request) {
           `[stripe] customer.subscription.deleted: ${subscription.id} customer=${customerId}`,
         );
 
+        // Turn off their LightSpeed VT location (owner + whole team) — but only
+        // when a real, started membership ended (status "canceled", not an
+        // abandoned checkout that expired) and they have no other live
+        // subscription still paying for access.
+        let lsvtResult: LsvtDeactivateResult | null = null;
+        if (customer && subscription.status === "canceled") {
+          try {
+            const others = await stripe.subscriptions.list({
+              customer: customerId,
+              status: "all",
+              limit: 100,
+            });
+            const stillLive = others.data.some(
+              (s) =>
+                s.id !== subscription.id &&
+                ["active", "trialing", "past_due", "unpaid"].includes(s.status),
+            );
+            if (stillLive) {
+              lsvtResult = { status: "skipped", reason: "customer has another live subscription" };
+            } else {
+              const savedId = Number(customer.metadata?.lsvt_location_id);
+              lsvtResult = await deactivateLightspeedVTLocation({
+                email: customer.email ?? "",
+                locationId: Number.isFinite(savedId) && savedId > 0 ? savedId : null,
+              });
+            }
+          } catch (err) {
+            lsvtResult = { status: "skipped", reason: `error: ${String(err)}` };
+          }
+          if (lsvtResult.status === "skipped") {
+            console.error(
+              `[stripe] MANUAL ACTION REQUIRED: LSVT location NOT deactivated for ${customer.email} (${lsvtResult.reason})`,
+            );
+          } else {
+            console.log(
+              `[stripe] LSVT location ${lsvtResult.locationId} (${lsvtResult.locationName}) ${lsvtResult.status} for ${customer.email}`,
+            );
+          }
+        }
+
         if (customer) {
           const { first_name, last_name } = splitName(customer.name);
           await forwardToGhl(GHL_CANCELED_WEBHOOK_URL, {
@@ -464,6 +525,17 @@ export async function POST(request: Request) {
             event_type: "subscription_canceled",
             stripe_customer_id: customerId,
             stripe_subscription_id: subscription.id,
+            lsvt_access_removed:
+              lsvtResult?.status === "deactivated" ||
+              lsvtResult?.status === "already-inactive"
+                ? "yes"
+                : "no",
+            lsvt_location_name:
+              lsvtResult && lsvtResult.status !== "skipped"
+                ? lsvtResult.locationName
+                : "",
+            lsvt_note:
+              lsvtResult?.status === "skipped" ? lsvtResult.reason : "",
           });
         }
         break;

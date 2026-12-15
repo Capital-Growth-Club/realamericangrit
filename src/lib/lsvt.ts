@@ -134,6 +134,118 @@ async function lsvtCreateUser(params: {
   }
 }
 
+async function lsvtGet<T>(path: string, auth: string): Promise<T | null> {
+  try {
+    const res = await fetch(`${LSVT_API_BASE_URL}${path}`, {
+      headers: { Authorization: auth, Accept: "application/json" },
+    });
+    if (!res.ok) {
+      console.error(`[LSVT] GET ${path} ${res.status}: ${await res.text()}`);
+      return null;
+    }
+    return (await res.json()) as T;
+  } catch (err) {
+    console.error(`[LSVT] GET ${path} error:`, err);
+    return null;
+  }
+}
+
+type LsvtLocation = {
+  locationId: number;
+  name: string;
+  isActive: boolean;
+  systemId?: number;
+};
+
+export type LsvtDeactivateResult =
+  | { status: "deactivated" | "already-inactive"; locationId: number; locationName: string }
+  | { status: "skipped"; reason: string };
+
+// Turns a customer's whole LSVT location OFF. Per LSVT, an inactive location
+// blocks sign-in for every user in it (owner + their team), so we don't touch
+// individual users. Nothing is deleted — flipping isActive back on in the LSVT
+// admin restores everyone with their progress.
+//
+// Finds the location from the saved Stripe metadata ID when we have it, else
+// from the owner's email. Refuses anything ambiguous (several locations, the
+// template location, a different LSVT system) and leaves it for a person.
+export async function deactivateLightspeedVTLocation(params: {
+  email: string;
+  locationId?: number | null;
+}): Promise<LsvtDeactivateResult> {
+  const auth = lsvtAuthHeader();
+  if (!auth) return { status: "skipped", reason: "LSVT credentials not set" };
+
+  const template = await lsvtGet<LsvtLocation>(
+    `/locations/${LSVT_SOURCE_LOCATION_ID}`,
+    auth,
+  );
+  const expectedSystemId = template?.systemId;
+
+  let locationId = params.locationId ?? null;
+  if (!locationId) {
+    if (!params.email) return { status: "skipped", reason: "no email to look up" };
+    const users = await lsvtGet<
+      { locationId: number; accessLevel: number; email: string }[]
+    >(`/users?email=${encodeURIComponent(params.email)}`, auth);
+    const owners = (Array.isArray(users) ? users : []).filter(
+      (u) =>
+        u.email?.toLowerCase() === params.email.toLowerCase() &&
+        u.accessLevel === LSVT_ACCESS_LEVEL_MANAGER,
+    );
+    const ids = [...new Set(owners.map((u) => u.locationId))];
+    if (ids.length !== 1) {
+      return {
+        status: "skipped",
+        reason:
+          ids.length === 0
+            ? `no LSVT location owner found for ${params.email}`
+            : `${params.email} owns ${ids.length} LSVT locations (${ids.join(", ")}) — not guessing`,
+      };
+    }
+    locationId = ids[0];
+  }
+
+  if (locationId === LSVT_SOURCE_LOCATION_ID) {
+    return { status: "skipped", reason: "refusing to touch the template location" };
+  }
+
+  const location = await lsvtGet<LsvtLocation>(`/locations/${locationId}`, auth);
+  if (!location) {
+    return { status: "skipped", reason: `LSVT location ${locationId} not found` };
+  }
+  if (expectedSystemId && location.systemId && location.systemId !== expectedSystemId) {
+    return {
+      status: "skipped",
+      reason: `location ${locationId} is in LSVT system ${location.systemId}, not ours (${expectedSystemId})`,
+    };
+  }
+  if (!location.isActive) {
+    return { status: "already-inactive", locationId, locationName: location.name };
+  }
+
+  try {
+    const res = await fetch(`${LSVT_API_BASE_URL}/locations/${locationId}`, {
+      method: "PUT",
+      headers: {
+        Authorization: auth,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ isActive: false }),
+    });
+    if (!res.ok) {
+      return {
+        status: "skipped",
+        reason: `deactivate failed ${res.status}: ${await res.text()}`,
+      };
+    }
+  } catch (err) {
+    return { status: "skipped", reason: `deactivate error: ${String(err)}` };
+  }
+  return { status: "deactivated", locationId, locationName: location.name };
+}
+
 export async function provisionLightspeedVT(payload: {
   email: string;
   first_name: string;
