@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "We couldn't find an active membership for that email. Double-check it's the email you signed up with, or reach us at info@realamericangrit.com.",
+            "We couldn't find an active membership for that email. Double-check it's the email you signed up with and use to log in to Real American Grit, or reach us at info@realamericangrit.com.",
         },
         { status: 404 },
       );

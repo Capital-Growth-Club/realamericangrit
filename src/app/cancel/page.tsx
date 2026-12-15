@@ -128,7 +128,8 @@ export default function CancelMembership() {
               <p className={kicker}>Cancel Membership</p>
               <h1 className={heading}>Let&rsquo;s find your membership.</h1>
               <p className="mb-6 text-sm text-white/60">
-                Enter the email you signed up with.
+                Enter the email you signed up with. This is the same email you
+                use to log in to Real American Grit.
               </p>
               <input
                 type="email"
