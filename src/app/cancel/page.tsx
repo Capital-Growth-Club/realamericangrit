@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowLeft, Check, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, Loader2 } from "lucide-react";
 import { CANCEL_REASONS } from "@/lib/cancelReasons";
 
 const hFont = "font-[family-name:var(--font-bebas)]";
 
-type Step = "email" | "code" | "reason" | "details" | "confirm" | "done";
+type Step = "email" | "reason" | "details" | "confirm" | "done";
 
 type Membership = {
   id: string;
@@ -27,7 +27,6 @@ function formatDate(unix: number | null) {
 export default function CancelMembership() {
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
   const [token, setToken] = useState("");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -36,7 +35,6 @@ export default function CancelMembership() {
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   // Prefill the email from the link (e.g. ?email={{contact.email}} in GHL).
   useEffect(() => {
@@ -59,28 +57,12 @@ export default function CancelMembership() {
     return data;
   }
 
-  async function sendCode(e?: React.FormEvent) {
-    e?.preventDefault();
-    setError("");
-    setNotice("");
-    setBusy(true);
-    try {
-      await post("/api/cancel/send-code", { email });
-      setStep("code");
-      if (!e) setNotice("We sent you a new code.");
-    } catch (err) {
-      setError((err as Error).message);
-    }
-    setBusy(false);
-  }
-
-  async function verifyCode(e: React.FormEvent) {
+  async function lookup(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    setNotice("");
     setBusy(true);
     try {
-      const data = (await post("/api/cancel/verify", { email, code })) as {
+      const data = (await post("/api/cancel/lookup", { email })) as {
         token: string;
         memberships: Membership[];
       };
@@ -142,12 +124,11 @@ export default function CancelMembership() {
         <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
           {/* ── Email ── */}
           {step === "email" && (
-            <form onSubmit={sendCode}>
+            <form onSubmit={lookup}>
               <p className={kicker}>Cancel Membership</p>
               <h1 className={heading}>Let&rsquo;s find your membership.</h1>
               <p className="mb-6 text-sm text-white/60">
-                Enter the email you signed up with. We&rsquo;ll send a 6-digit
-                code to confirm it&rsquo;s you.
+                Enter the email you signed up with.
               </p>
               <input
                 type="email"
@@ -161,48 +142,7 @@ export default function CancelMembership() {
               />
               <ErrorBox message={error} />
               <button type="submit" disabled={busy || !email.trim()} className={`${primaryBtn} mt-5`}>
-                {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : "Send My Code"}
-              </button>
-            </form>
-          )}
-
-          {/* ── Code ── */}
-          {step === "code" && (
-            <form onSubmit={verifyCode}>
-              <button type="button" className={backBtn} onClick={() => { setStep("email"); setCode(""); setError(""); }}>
-                <ArrowLeft className="h-3.5 w-3.5" /> Use a different email
-              </button>
-              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#BF0A30]/15">
-                <ShieldCheck className="h-7 w-7 text-[#BF0A30]" />
-              </div>
-              <h1 className={`${heading} text-center`}>Check your email</h1>
-              <p className="mb-6 text-center text-sm text-white/60">
-                We sent a code to <span className="font-medium text-white">{email}</span>.
-                Enter it below.
-              </p>
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="••••••"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                disabled={busy}
-                className={`${hFont} h-16 w-full rounded-lg border-2 border-white/15 bg-[#06192F] px-4 text-center text-3xl font-bold tracking-[0.5em] text-white outline-none focus:border-[#BF0A30] disabled:opacity-50`}
-              />
-              <ErrorBox message={error} />
-              {notice && <p className="mt-3 text-center text-sm text-white/60">{notice}</p>}
-              <button type="submit" disabled={busy || code.length !== 6} className={`${primaryBtn} mt-5`}>
-                {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : "Continue"}
-              </button>
-              <button
-                type="button"
-                onClick={() => sendCode()}
-                disabled={busy}
-                className="mt-4 w-full text-center text-xs text-white/50 hover:text-white"
-              >
-                Didn&rsquo;t get it? Resend the code
+                {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : "Find My Membership"}
               </button>
             </form>
           )}

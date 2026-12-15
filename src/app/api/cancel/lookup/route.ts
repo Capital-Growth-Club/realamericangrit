@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import twilio from "twilio";
 import {
   findMemberships,
   getStripe,
   normalizeEmail,
+  signCancelToken,
 } from "@/lib/cancelMembership";
 
 export const dynamic = "force-dynamic";
 
-// Step 1 of /cancel: make sure there's a live membership on this email, then
-// email a 6-digit code. Checking Stripe first means a mistyped email gets told
-// right away instead of the cancel silently doing nothing.
+// Step 1 of /cancel: find the live membership(s) on this email in Stripe.
+// A mistyped email gets told right away instead of the cancel silently doing
+// nothing. Returns a short-lived token tying the cancel request to this email.
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { email?: unknown };
   const email = normalizeEmail(body.email);
@@ -32,6 +32,15 @@ export async function POST(request: Request) {
         { status: 404 },
       );
     }
+    return NextResponse.json({
+      token: signCancelToken(email),
+      memberships: memberships.map((m) => ({
+        id: m.id,
+        planName: m.planName,
+        periodEnd: m.periodEnd,
+        alreadyCanceling: m.alreadyCanceling,
+      })),
+    });
   } catch (err) {
     console.error("[cancel] Stripe lookup failed:", err);
     return NextResponse.json(
@@ -39,28 +48,4 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
-
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  const serviceSid = process.env.TWILIO_VERIFY_SERVICE_SID;
-  if (!sid || !token || !serviceSid) {
-    return NextResponse.json(
-      { error: "Verification service not configured." },
-      { status: 500 },
-    );
-  }
-
-  try {
-    await twilio(sid, token)
-      .verify.v2.services(serviceSid)
-      .verifications.create({ to: email, channel: "email" });
-  } catch (err) {
-    console.error("[cancel] Twilio email send failed:", err);
-    return NextResponse.json(
-      { error: "Failed to send the code. Please try again." },
-      { status: 500 },
-    );
-  }
-
-  return NextResponse.json({ success: true });
 }
