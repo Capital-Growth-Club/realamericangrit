@@ -59,7 +59,17 @@ const REVENUE_BAND_OPTIONS = [
   "$10M+",
 ];
 
-export default function WebinarRegisterFormAcquisition() {
+// Defaults are the Dec 2 acquisition webinar; other webinars (e.g. the
+// marketing one) pass their own thank-you page, register route and date line.
+export default function WebinarRegisterFormAcquisition({
+  thanksUrl = THANKS_URL,
+  registerEndpoint = "/api/register-acquisition-webinar",
+  dateLabel = "December 2nd",
+}: {
+  thanksUrl?: string;
+  registerEndpoint?: string;
+  dateLabel?: string;
+} = {}) {
   const [step, setStep] = useState<Step>("form");
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [utm, setUtm] = useState<Utm>(EMPTY_UTM);
@@ -168,7 +178,7 @@ export default function WebinarRegisterFormAcquisition() {
       }
       // Phone verified — post the confirmed registration to GHL, then redirect.
       // Don't block the redirect if the forward hiccups (route swallows errors).
-      await fetch("/api/register-acquisition-webinar", {
+      await fetch(registerEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -182,7 +192,7 @@ export default function WebinarRegisterFormAcquisition() {
           ...utm,
         }),
       }).catch(() => {});
-      window.location.assign(THANKS_URL);
+      window.location.assign(thanksUrl);
     } catch {
       setError("Network error. Try again.");
       setBusy(false);
@@ -218,8 +228,8 @@ export default function WebinarRegisterFormAcquisition() {
             Register For Free Webinar
           </h2>
           <p className="mt-2 text-center text-sm text-white/60">
-            Save your seat and add it to your calendar to join us live on
-            December 2nd.
+            Save your seat and add it to your calendar to join us live on{" "}
+            {dateLabel}.
           </p>
           <form onSubmit={submitForm} className="mt-5 space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
