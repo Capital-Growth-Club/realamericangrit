@@ -5,9 +5,10 @@ CALSCALE:GREGORIAN
 METHOD:PUBLISH
 BEGIN:VEVENT
 UID:marketing-webinar-2027-01-20@realamericangrit.com
-DTSTAMP:20261221T000000Z
+DTSTAMP:20261221T120000Z
+SEQUENCE:1
 DTSTART:20270120T200000Z
-DTEND:20270120T211500Z
+DTEND:20270120T213000Z
 SUMMARY:The $150M Marketing Playbook — Free HVAC Marketing Webinar
 DESCRIPTION:Live training: the exact marketing campaigns that grew Lee's Air from $1.6M to over $150M a year, and how to run them in your market.\n\nJoin here: https://us06web.zoom.us/j/84398996864
 LOCATION:https://us06web.zoom.us/j/84398996864

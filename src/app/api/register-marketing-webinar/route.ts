@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 // /api/check-phone-verification approves the code). This is the CONFIRMED
 // registration — the event GHL keys off to send the calendar invite and the
 // pre-event emails.
-// TODO: paste the GHL inbound webhook URL for the marketing webinar.
-const GHL_WEBINAR_WEBHOOK = "";
+const GHL_WEBINAR_WEBHOOK =
+  "https://services.leadconnectorhq.com/hooks/U33crx49dqSM4lE4OIY2/webhook-trigger/c80c3559-c9a9-4f45-8d14-7758119580c6";
 
 // $2M+ is the stated qualified floor — below this, the registrant still gets
 // the replay but is excluded from sales follow-up and retargeting.
