@@ -6,17 +6,17 @@ METHOD:PUBLISH
 BEGIN:VEVENT
 UID:marketing-webinar-2027-01-20@realamericangrit.com
 DTSTAMP:20261221T120000Z
-SEQUENCE:1
+SEQUENCE:2
 DTSTART:20270120T200000Z
 DTEND:20270120T213000Z
-SUMMARY:The $150M Marketing Playbook — Free HVAC Marketing Webinar
+SUMMARY:From $1.6M to $150M in HVAC: The Marketing Worth Investing In for 2027
 DESCRIPTION:Live training: the exact marketing campaigns that grew Lee's Air from $1.6M to over $150M a year, and how to run them in your market.\n\nJoin here: https://us06web.zoom.us/j/84398996864
 LOCATION:https://us06web.zoom.us/j/84398996864
 URL:https://us06web.zoom.us/j/84398996864
 BEGIN:VALARM
 TRIGGER:-PT15M
 ACTION:DISPLAY
-DESCRIPTION:The $150M Marketing Playbook starts in 15 minutes
+DESCRIPTION:The HVAC marketing webinar starts in 15 minutes
 END:VALARM
 END:VEVENT
 END:VCALENDAR
