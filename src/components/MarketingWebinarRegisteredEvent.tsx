@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { track } from "@/lib/analytics";
 
 // Fires the registration conversions on /marketingwebinar/thanks — only after
-// a phone-verified registration lands here. Same FB "Lead" event as the
-// acquisition webinar; content_name keeps the webinars separable in FB and GA4.
+// a phone-verified registration lands here. FB "CompleteRegistration" (the event
+// the ads optimize for); content_name keeps the webinars separable in FB and GA4.
 export default function MarketingWebinarRegisteredEvent() {
   const fired = useRef(false);
 
@@ -20,7 +20,7 @@ export default function MarketingWebinarRegisteredEvent() {
     };
 
     if (window.fbq) {
-      window.fbq("track", "Lead", eventData);
+      window.fbq("track", "CompleteRegistration", eventData);
     }
 
     track("webinar_registered", eventData);
