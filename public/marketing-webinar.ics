@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Real American Grit University//Marketing Webinar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:marketing-webinar-2027-01-20@realamericangrit.com
+DTSTAMP:20261221T000000Z
+DTSTART:20270120T200000Z
+DTEND:20270120T211500Z
+SUMMARY:The $150M Marketing Playbook — Free HVAC Marketing Webinar
+DESCRIPTION:Live training: the exact marketing campaigns that grew Lee's Air from $1.6M to over $150M a year, and how to run them in your market.\n\nJoin here: https://us06web.zoom.us/j/84398996864
+LOCATION:https://us06web.zoom.us/j/84398996864
+URL:https://us06web.zoom.us/j/84398996864
+BEGIN:VALARM
+TRIGGER:-PT15M
+ACTION:DISPLAY
+DESCRIPTION:The $150M Marketing Playbook starts in 15 minutes
+END:VALARM
+END:VEVENT
+END:VCALENDAR
