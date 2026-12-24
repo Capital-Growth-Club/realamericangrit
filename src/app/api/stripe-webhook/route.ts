@@ -18,6 +18,16 @@ function getStripe() {
 const GHL_PAYMENT_SUCCESS_WEBHOOK_URL =
   "https://services.leadconnectorhq.com/hooks/U33crx49dqSM4lE4OIY2/webhook-trigger/e4dba996-f93f-4c06-8163-365d925629f9";
 
+// Renewal / retried payment succeeded — feeds the GHL "Payment Succeeded
+// Webhook -> Clear Failed Payment" workflow. GHL finds the contact by email
+// and, only if their Customer Status is "Failed Payment", sets it back to
+// "Purchased" and pulls them out of the failed-payment pipeline + workflow
+// (otherwise it does nothing), so firing on every paid non-first invoice is
+// safe. Override with the GHL_PAYMENT_SUCCEEDED_WEBHOOK_URL env var.
+const GHL_PAYMENT_SUCCEEDED_WEBHOOK_URL =
+  process.env.GHL_PAYMENT_SUCCEEDED_WEBHOOK_URL ||
+  "https://services.leadconnectorhq.com/hooks/U33crx49dqSM4lE4OIY2/webhook-trigger/3ef871ee-abb5-4bed-b21f-8315a4d56432";
+
 // Failed auto-renewal webhook — ONLY fires when an existing subscription's recurring
 // charge fails (not when a new signup's first payment fails).
 const GHL_RENEWAL_FAILED_WEBHOOK_URL =
@@ -98,19 +108,75 @@ type GhlPayload = {
   lsvt_access_removed?: "yes" | "no";
   lsvt_location_name?: string;
   lsvt_note?: string;
+  stripe_invoice_id?: string;
+  billing_reason?: string;
 };
 
+// Never throws, and gives up after 8s, so a slow or failing GHL can't make
+// this endpoint error or time out (which would make Stripe retry the event).
 async function forwardToGhl(url: string, payload: GhlPayload) {
   if (!url) return;
   try {
-    await fetch(url, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
     });
+    if (!res.ok) {
+      console.error(
+        `GHL webhook forward got HTTP ${res.status} for event_type=${payload.event_type}`,
+      );
+    }
   } catch (err) {
-    console.error("GHL webhook forward failed:", err);
+    console.error(
+      `GHL webhook forward failed for event_type=${payload.event_type}:`,
+      err,
+    );
   }
+}
+
+// Tells GHL a renewal or retried invoice was paid so it can clear the
+// member's "Failed Payment" status. Skips first payments (those go out as
+// subscription_started / trial_converted on the payment-success webhook).
+async function notifyRenewalPaymentSucceeded(
+  invoice: Stripe.Invoice,
+  customer: Stripe.Customer | null,
+  subscriptionId: string | undefined,
+) {
+  const email = customer?.email || invoice.customer_email || "";
+  if (!email) {
+    console.error(
+      `[stripe] renewal_payment_succeeded: no email for invoice ${invoice.id} — GHL not notified.`,
+    );
+    return;
+  }
+  const customerId =
+    typeof invoice.customer === "string"
+      ? invoice.customer
+      : invoice.customer?.id ?? "";
+  const { first_name, last_name } = splitName(customer?.name ?? invoice.customer_name);
+
+  console.log(
+    `[stripe] renewal_payment_succeeded → GHL: invoice=${invoice.id} customer=${customerId} billing_reason=${invoice.billing_reason}`,
+  );
+  await forwardToGhl(GHL_PAYMENT_SUCCEEDED_WEBHOOK_URL, {
+    first_name,
+    last_name,
+    email,
+    phone: customer?.phone ?? "",
+    company_name: customer?.metadata?.company ?? "",
+    source: "Real American Grit - Stripe",
+    tags: ["rag-scaling-system", "active-subscriber", "renewal-payment"],
+    event_type: "renewal_payment_succeeded",
+    stripe_customer_id: customerId,
+    stripe_subscription_id: subscriptionId,
+    stripe_invoice_id: invoice.id,
+    billing_reason: invoice.billing_reason ?? "",
+    amount_cents: invoice.amount_paid,
+    amount_dollars: invoice.amount_paid / 100,
+    currency: invoice.currency,
+  });
 }
 
 function splitName(full: string | null | undefined) {
@@ -261,6 +327,11 @@ export async function POST(request: Request) {
             product_tier: tier,
             product_name: productName,
           });
+
+          // Renewal / retried payment paid → clear "Failed Payment" in GHL.
+          if (!isFirstPayment) {
+            await notifyRenewalPaymentSucceeded(invoice, customer, subscriptionId);
+          }
 
           // Provision LightspeedVT only for brand-new first payments. Skip for:
           //  1. Renewals — would duplicate the location/user every billing cycle
